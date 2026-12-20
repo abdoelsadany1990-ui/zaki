@@ -1,0 +1,44 @@
+name: Build Zaki APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: |
+          if [ -f zaki.zip ]; then
+            unzip -o -q zaki.zip -d /tmp/z
+            cp -r /tmp/z/zaki/. .
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Prepare Android project
+        run: |
+          flutter create --org com.elsadany --project-name zaki --platforms android .
+          python3 tool/patch_android.py
+          mkdir -p ~/.android
+          cp tool/debug.keystore ~/.android/debug.keystore
+      - name: Get packages
+        run: flutter pub get
+      - name: Build APK
+        run: flutter build apk --release --split-per-abi
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk zaki.apk
+      - name: Publish download link
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Zaki ${{ github.run_number }}
+          files: zaki.apk
+          make_latest: true
